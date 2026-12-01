@@ -24,7 +24,11 @@ export const clear = async (): Promise<void> => {
 }
 
 export const writeFile = (name: string, content: string): void => {
-    fs.writeFileSync(`${getCacheDir()}/${name}`, content, `utf8`)
+    const target = `${getCacheDir()}/${name}`
+    const temp = `${target}.tmp`
+    // Write-then-rename so an interrupted build never leaves a truncated file.
+    fs.writeFileSync(temp, content, `utf8`)
+    fs.renameSync(temp, target)
 }
 
 export default {

@@ -1,4 +1,7 @@
 import { GetStaticPaths } from "next";
 import { ProjectState } from "@silverstripe/nextjs-toolkit";
-export declare const getStaticPaths: (project: ProjectState) => GetStaticPaths;
+type PathFilter = (link: string) => boolean;
+export declare const getStaticPaths: (project: ProjectState & {
+    pathFilter?: PathFilter;
+}) => GetStaticPaths;
 export default getStaticPaths;

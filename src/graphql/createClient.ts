@@ -1,4 +1,4 @@
-import { loadJSONFile } from "../cache/read"
+import { readQueryCache } from "../cache/queryCache"
 import {
   getCacheKey,
   getQueryName,
@@ -26,8 +26,7 @@ const createClient = (projectConfig: ProjectConfig) => {
   const query = async (query: string, variables: Variables = {}) => {
     const cacheKey = getCacheKey(query, variables)
     if (cacheKey) {
-      const cached = loadJSONFile(`.queryCache.json`) ?? {}
-      const existing = cached[cacheKey] ?? null
+      const existing = readQueryCache(cacheKey)
       if (existing) {
         return existing
       }

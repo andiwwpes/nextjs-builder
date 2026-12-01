@@ -50,7 +50,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-var read_1 = require("../cache/read");
+var queryCache_1 = require("../cache/queryCache");
 var nextjs_toolkit_1 = require("@silverstripe/nextjs-toolkit");
 var node_fetch_1 = __importDefault(require("node-fetch"));
 var graphql_1 = require("graphql");
@@ -58,15 +58,13 @@ var createClient = function (projectConfig) {
     var query = function (query, variables) {
         if (variables === void 0) { variables = {}; }
         return __awaiter(void 0, void 0, void 0, function () {
-            var cacheKey, cached, existing, clientConfig, cacheTag, options, res, json, e_1;
-            var _a, _b;
-            return __generator(this, function (_c) {
-                switch (_c.label) {
+            var cacheKey, existing, clientConfig, cacheTag, options, res, json, e_1;
+            return __generator(this, function (_a) {
+                switch (_a.label) {
                     case 0:
                         cacheKey = (0, nextjs_toolkit_1.getCacheKey)(query, variables);
                         if (cacheKey) {
-                            cached = (_a = (0, read_1.loadJSONFile)(".queryCache.json")) !== null && _a !== void 0 ? _a : {};
-                            existing = (_b = cached[cacheKey]) !== null && _b !== void 0 ? _b : null;
+                            existing = (0, queryCache_1.readQueryCache)(cacheKey);
                             if (existing) {
                                 return [2 /*return*/, existing];
                             }
@@ -83,15 +81,15 @@ var createClient = function (projectConfig) {
                             }), next: {
                                 tags: ["".concat(cacheTag)]
                             } });
-                        _c.label = 1;
+                        _a.label = 1;
                     case 1:
-                        _c.trys.push([1, 4, , 5]);
+                        _a.trys.push([1, 4, , 5]);
                         return [4 /*yield*/, (0, node_fetch_1.default)(clientConfig.endpoint, options)];
                     case 2:
-                        res = _c.sent();
+                        res = _a.sent();
                         return [4 /*yield*/, res.json()];
                     case 3:
-                        json = _c.sent();
+                        json = _a.sent();
                         if (json.errors) {
                             throw new Error("\n    There was a problem with your GraphQL query:\n    \n    ".concat(JSON.stringify(json.errors), "\n    \n    Query:\n    \n    ").concat(query, "\n    \n    Variables:\n    \n    ").concat(JSON.stringify(variables), "\n    \n                "));
                         }
@@ -100,7 +98,7 @@ var createClient = function (projectConfig) {
                         }
                         return [3 /*break*/, 5];
                     case 4:
-                        e_1 = _c.sent();
+                        e_1 = _a.sent();
                         throw new Error("\n    There was a network error during the request:\n    \n    ".concat(e_1, "\n    \n    Query:\n    \n    ").concat(query, "\n    \n    Variables:\n    \n    ").concat(JSON.stringify(variables), "\n    \n            "));
                     case 5: return [2 /*return*/, null];
                 }

@@ -1,5 +1,4 @@
-import { writeJSONFile } from "../cache/write"
-import { loadJSONFile } from "../cache/read"
+import { writeQueryCache } from "../cache/queryCache"
 import { getCacheKey } from "@silverstripe/nextjs-toolkit"
 import { Variables } from "./createClient"
 
@@ -8,9 +7,7 @@ const warmQuery = (query: string, variables: Variables, result: unknown) => {
     if (!key) {
         return
     }
-    const queries = loadJSONFile(`.queryCache.json`) ?? {}
-    queries[key] = result
-    writeJSONFile(`.queryCache.json`, queries)
+    writeQueryCache(key, result)
 }
 
 export default warmQuery

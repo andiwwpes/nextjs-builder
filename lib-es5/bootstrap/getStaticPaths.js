@@ -83,8 +83,9 @@ var graphql_1 = require("graphql");
 var nextjs_toolkit_1 = require("@silverstripe/nextjs-toolkit");
 var createClient_1 = __importDefault(require("../graphql/createClient"));
 var warmQuery_1 = __importDefault(require("../graphql/warmQuery"));
+var queryCache_1 = require("../cache/queryCache");
 var getStaticPaths = function (project) { return function (context) { return __awaiter(void 0, void 0, void 0, function () {
-    var api, staticPayloadResult, links, paths, typeResolutionResult, typeToLinks, typeToQuery, getQueryForType, bulkQuery, _loop_1, _a, _b, _c, type, links_1, e_1_1;
+    var api, staticPayloadResult, allLinks, links, paths, typeResolutionResult, typeToLinks, typeToQuery, getQueryForType, bulkQuery, _loop_1, _a, _b, _c, type, links_1, e_1_1;
     var e_1, _d;
     var _e, _f, _g, _h, _j;
     return __generator(this, function (_k) {
@@ -98,11 +99,21 @@ var getStaticPaths = function (project) { return function (context) { return __a
                     console.warn("Could not get a static build!");
                     return [2 /*return*/, Promise.reject()];
                 }
-                links = (_g = (_f = staticPayloadResult.staticBuild) === null || _f === void 0 ? void 0 : _f.links) !== null && _g !== void 0 ? _g : [];
+                allLinks = (_g = (_f = staticPayloadResult.staticBuild) === null || _f === void 0 ? void 0 : _f.links) !== null && _g !== void 0 ? _g : [];
+                links = project.pathFilter
+                    ? allLinks.filter(function (link) { return project.pathFilter(link.link); })
+                    : allLinks;
+                if (links.length !== allLinks.length) {
+                    console.log("Static build: warming ".concat(links.length, " of ").concat(allLinks.length, " links"));
+                }
                 paths = [];
                 links.forEach(function (link) {
                     paths.push({ params: { page: link.link.split("/") } });
                 });
+                if (links.length === 0) {
+                    (0, queryCache_1.flushQueryCache)();
+                    return [2 /*return*/, { paths: paths, fallback: "blocking" }];
+                }
                 return [4 /*yield*/, api.query(queries_1.TYPE_RESOLUTION_QUERY, { links: links.map(function (l) { return l.link; }) })];
             case 2:
                 typeResolutionResult = _k.sent();
@@ -204,10 +215,12 @@ var getStaticPaths = function (project) { return function (context) { return __a
                 }
                 finally { if (e_1) throw e_1.error; }
                 return [7 /*endfinally*/];
-            case 10: return [2 /*return*/, {
-                    paths: paths,
-                    fallback: "blocking",
-                }];
+            case 10:
+                (0, queryCache_1.flushQueryCache)();
+                return [2 /*return*/, {
+                        paths: paths,
+                        fallback: "blocking",
+                    }];
         }
     });
 }); }; };

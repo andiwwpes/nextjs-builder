@@ -66,7 +66,11 @@ var clear = function () { return __awaiter(void 0, void 0, void 0, function () {
 }); };
 exports.clear = clear;
 var writeFile = function (name, content) {
-    fs_1.default.writeFileSync("".concat((0, getCacheDir_1.default)(), "/").concat(name), content, "utf8");
+    var target = "".concat((0, getCacheDir_1.default)(), "/").concat(name);
+    var temp = "".concat(target, ".tmp");
+    // Write-then-rename so an interrupted build never leaves a truncated file.
+    fs_1.default.writeFileSync(temp, content, "utf8");
+    fs_1.default.renameSync(temp, target);
 };
 exports.writeFile = writeFile;
 exports.default = {

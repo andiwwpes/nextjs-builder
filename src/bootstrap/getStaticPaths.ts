@@ -7,8 +7,13 @@ import { parse } from "graphql"
 import { linkify, ProjectState, getQueryName, hasTopLevelField, getQueryNodes } from "@silverstripe/nextjs-toolkit"
 import createClient from "../graphql/createClient"
 import warmQuery from "../graphql/warmQuery"
+import { flushQueryCache } from "../cache/queryCache"
 
-export const getStaticPaths = (project: ProjectState): GetStaticPaths => async (context) => {
+type PathFilter = (link: string) => boolean
+
+export const getStaticPaths = (
+  project: ProjectState & { pathFilter?: PathFilter }
+): GetStaticPaths => async (context) => {
   const api = createClient(project.projectConfig)
   const staticPayloadResult: CoreQueries =
     (await api.query(STATIC_PAYLOAD_QUERY)) ?? null
@@ -18,12 +23,28 @@ export const getStaticPaths = (project: ProjectState): GetStaticPaths => async (
     return Promise.reject()
   }
 
-  // Build a list of all the links that need to statically generated
-  const links = staticPayloadResult.staticBuild?.links ?? []
+  // Build a list of all the links that need to statically generated.
+  // The filter is applied before warming so excluded pages cost nothing.
+  const allLinks = staticPayloadResult.staticBuild?.links ?? []
+  const links = project.pathFilter
+    ? allLinks.filter(link => project.pathFilter!(link.link))
+    : allLinks
+
+  if (links.length !== allLinks.length) {
+    console.log(
+      `Static build: warming ${links.length} of ${allLinks.length} links`
+    )
+  }
+
   const paths: Array<{ params: { page: Array<string> } }> = []
   links.forEach(link => {
     paths.push({ params: { page: link.link.split(`/`) } })
   })
+
+  if (links.length === 0) {
+    flushQueryCache()
+    return { paths, fallback: `blocking` }
+  }
 
   // Warm the cache for future interrogations of link => type
   const typeResolutionResult: CoreQueries = await api.query(
@@ -112,6 +133,8 @@ export const getStaticPaths = (project: ProjectState): GetStaticPaths => async (
       })
     }
   }
+
+  flushQueryCache()
 
   return {
     paths,
