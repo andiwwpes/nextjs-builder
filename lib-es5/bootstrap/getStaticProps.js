@@ -72,10 +72,10 @@ var getRevalidate = function (project) {
     return isFinite(value) && value > 0 ? value : DEFAULT_REVALIDATE;
 };
 var getStaticProps = function (project) { return function (context) { return __awaiter(void 0, void 0, void 0, function () {
-    var getQueryForType, api, _a, getPropsManifest, typeAncestry, availableTemplates, page, url, templates, typeResolutionResult, data, result, type, redirData, redirectData, redirectUrl, ancestors, stage, now, queryStr, _b, propsKey, propsFunc, _c, basePageData, key, leObj, componentProps, err_1;
-    var _d, _e, _f, _g, _h;
-    return __generator(this, function (_j) {
-        switch (_j.label) {
+    var getQueryForType, api, _a, getPropsManifest, typeAncestry, availableTemplates, page, url, templates, linkTypes, type, typeResolutionResult, data, redirData, redirectData, redirectUrl, ancestors, stage, now, queryStr, _b, propsKey, propsFunc, _c, basePageData, key, leObj, componentProps, err_1;
+    var _d, _e, _f, _g, _h, _j, _k;
+    return __generator(this, function (_l) {
+        switch (_l.label) {
             case 0:
                 getQueryForType = (0, createGetQueryForType_1.default)(project);
                 api = (0, createClient_1.default)(project.projectConfig);
@@ -97,28 +97,32 @@ var getStaticProps = function (project) { return function (context) { return __a
                     throw new Error("No available templates found");
                 }
                 templates = Object.keys(availableTemplates);
-                _j.label = 1;
+                _l.label = 1;
             case 1:
-                _j.trys.push([1, 9, , 10]);
+                _l.trys.push([1, 10, , 11]);
+                linkTypes = (_g = (_f = project.cacheManifest) === null || _f === void 0 ? void 0 : _f.linkTypes) !== null && _g !== void 0 ? _g : {};
+                type = context.draftMode ? undefined : linkTypes[url];
+                if (!!type) return [3 /*break*/, 3];
                 return [4 /*yield*/, api.query(queries_1.TYPE_RESOLUTION_QUERY, { links: [url] })];
             case 2:
-                typeResolutionResult = _j.sent();
+                typeResolutionResult = _l.sent();
                 if (!typeResolutionResult ||
                     typeResolutionResult.typesForLinks.length === 0) {
                     return [2 /*return*/, {
                             notFound: true,
                         }];
                 }
+                type = typeResolutionResult.typesForLinks[0].type;
+                _l.label = 3;
+            case 3:
                 data = {
                     query: null,
                     extraProps: null,
                 };
-                result = typeResolutionResult.typesForLinks[0];
-                type = result.type;
-                if (!(type === 'RedirectorPage')) return [3 /*break*/, 4];
+                if (!(type === 'RedirectorPage')) return [3 /*break*/, 5];
                 return [4 /*yield*/, api.query(queries_1.REDIRECTOR_PAGE_QUERY, { link: "".concat(url) })];
-            case 3:
-                redirData = _j.sent();
+            case 4:
+                redirData = _l.sent();
                 redirectData = redirData.readOneRedirectorPage;
                 redirectUrl = '/';
                 if (redirectData.redirectionType === 'Internal')
@@ -133,31 +137,31 @@ var getStaticProps = function (project) { return function (context) { return __a
                             permanent: false,
                         },
                     }];
-            case 4:
-                ancestors = (_f = typeAncestry[type]) !== null && _f !== void 0 ? _f : [];
+            case 5:
+                ancestors = (_h = typeAncestry[type]) !== null && _h !== void 0 ? _h : [];
                 stage = context.draftMode ? "DRAFT" : "LIVE";
                 now = nowInTimeZone("Pacific/Auckland");
                 queryStr = getQueryForType(type);
-                if (!queryStr) return [3 /*break*/, 6];
+                if (!queryStr) return [3 /*break*/, 7];
                 // Provide an optional `$now` variable for queries that use it.
                 // Servers ignore extra variables if not declared in the operation.
                 _b = data;
                 return [4 /*yield*/, api.query(queryStr, { link: url, stage: stage, now: now })];
-            case 5:
+            case 6:
                 // Provide an optional `$now` variable for queries that use it.
                 // Servers ignore extra variables if not declared in the operation.
-                _b.query = (_g = (_j.sent())) !== null && _g !== void 0 ? _g : null;
-                _j.label = 6;
-            case 6:
+                _b.query = (_j = (_l.sent())) !== null && _j !== void 0 ? _j : null;
+                _l.label = 7;
+            case 7:
                 propsKey = (0, nextjs_toolkit_1.resolveAncestry)(type, ancestors, Object.keys(getPropsManifest));
-                propsFunc = propsKey ? (_h = getPropsManifest[propsKey]) !== null && _h !== void 0 ? _h : null : null;
-                if (!propsFunc) return [3 /*break*/, 8];
+                propsFunc = propsKey ? (_k = getPropsManifest[propsKey]) !== null && _k !== void 0 ? _k : null : null;
+                if (!propsFunc) return [3 /*break*/, 9];
                 _c = data;
                 return [4 /*yield*/, propsFunc(data.query)];
-            case 7:
-                _c.extraProps = _j.sent();
-                _j.label = 8;
             case 8:
+                _c.extraProps = _l.sent();
+                _l.label = 9;
+            case 9:
                 basePageData = null;
                 if (data.query) {
                     for (key in data.query) {
@@ -185,8 +189,8 @@ var getStaticProps = function (project) { return function (context) { return __a
                 return [2 /*return*/, componentProps
                     // might be not found  
                 ];
-            case 9:
-                err_1 = _j.sent();
+            case 10:
+                err_1 = _l.sent();
                 // @ts-ignore
                 if (typeof err_1.message !== 'undefined' && err_1.message.includes('could not be found')) {
                     return [2 /*return*/, {
@@ -194,7 +198,7 @@ var getStaticProps = function (project) { return function (context) { return __a
                         }];
                 }
                 throw err_1;
-            case 10: return [2 /*return*/];
+            case 11: return [2 /*return*/];
         }
     });
 }); }; };

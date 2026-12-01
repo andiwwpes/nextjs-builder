@@ -68,27 +68,33 @@ const getStaticProps = (project: ProjectState): GetStaticProps => async context 
   const templates = Object.keys(availableTemplates)
   
   try {
-    const typeResolutionResult: CoreQueries = await api.query(
-      TYPE_RESOLUTION_QUERY,
-      { links: [url] }
-    )
+    // The prebuild manifest saves a CMS round trip for known links. Draft
+    // previews and unknown links still resolve the type live.
+    const linkTypes = (project.cacheManifest as any)?.linkTypes ?? {}
+    let type: string | undefined = context.draftMode ? undefined : linkTypes[url]
 
-    if (
-      !typeResolutionResult ||
-      typeResolutionResult.typesForLinks.length === 0
-    ) {
-      return {
-        notFound: true,
+    if (!type) {
+      const typeResolutionResult: CoreQueries = await api.query(
+        TYPE_RESOLUTION_QUERY,
+        { links: [url] }
+      )
+
+      if (
+        !typeResolutionResult ||
+        typeResolutionResult.typesForLinks.length === 0
+      ) {
+        return {
+          notFound: true,
+        }
       }
+
+      type = typeResolutionResult.typesForLinks[0].type
     }
 
     const data = {
       query: null,
       extraProps: null,
     }
-
-    const result = typeResolutionResult.typesForLinks[0]
-    const { type } = result
 
     if(type==='RedirectorPage') {
       const redirData = await api.query(

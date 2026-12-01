@@ -11,6 +11,7 @@ var cacheTypeAncestry_1 = __importDefault(require("../prebuild/cacheTypeAncestry
 var cacheTemplateManifest_1 = __importDefault(require("../prebuild/cacheTemplateManifest"));
 var cacheGetProps_1 = __importDefault(require("../prebuild/cacheGetProps"));
 var cacheElementalBlocks_1 = __importDefault(require("../prebuild/cacheElementalBlocks"));
+var cacheLinkTypes_1 = __importDefault(require("../prebuild/cacheLinkTypes"));
 var createCacheManifest_1 = __importDefault(require("../prebuild/createCacheManifest"));
 // import { glob } from "glob"
 var glob_1 = require("glob");
@@ -24,6 +25,7 @@ var buildManifest = function (ssConfig) {
         cacheTypeAncestry_1.default,
         cacheTemplateManifest_1.default,
         cacheGetProps_1.default,
+        cacheLinkTypes_1.default,
     ];
     if (ssConfig.elemental) {
         preBuildSteps.push(cacheElementalBlocks_1.default);

@@ -6,6 +6,7 @@ import cacheTypeAncestry from "../prebuild/cacheTypeAncestry"
 import cacheTemplateManifest from "../prebuild/cacheTemplateManifest"
 import cacheGetProps from "../prebuild/cacheGetProps"
 import cacheElementalBlocks from "../prebuild/cacheElementalBlocks"
+import cacheLinkTypes from "../prebuild/cacheLinkTypes"
 
 import { ProjectConfig } from "@silverstripe/nextjs-toolkit"
 import createCacheManifest from "../prebuild/createCacheManifest"
@@ -25,6 +26,7 @@ export const buildManifest = (ssConfig: ProjectConfig): Promise<void> => {
     cacheTypeAncestry,
     cacheTemplateManifest,
     cacheGetProps,
+    cacheLinkTypes,
   ]
 
   if (ssConfig.elemental) {
