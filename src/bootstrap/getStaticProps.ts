@@ -31,6 +31,17 @@ const nowInTimeZone = (timeZone: string): string => {
   return `${map.year}-${map.month}-${map.day} ${map.hour}:${map.minute}:${map.second}`
 }
 
+const DEFAULT_REVALIDATE = 60 * 5
+
+// Per-project override via `revalidate` in ss.config, or SS_REVALIDATE.
+const getRevalidate = (project: ProjectState): number => {
+  const configured = (project.projectConfig as any)?.revalidate
+  const fromEnv = process.env.SS_REVALIDATE ? Number(process.env.SS_REVALIDATE) : NaN
+  const value = typeof configured === "number" ? configured : fromEnv
+
+  return isFinite(value) && value > 0 ? value : DEFAULT_REVALIDATE
+}
+
 const getStaticProps = (project: ProjectState): GetStaticProps => async context => {
   const getQueryForType = createGetQueryForType(project)
   const api = createClient(project.projectConfig)
@@ -147,9 +158,7 @@ const getStaticProps = (project: ProjectState): GetStaticProps => async context 
         type,
         templates,
       },
-      // revalidate: (86400 * 30) // 86400 - 1 day
-      // revalidate: (3600 * 1) // 3600 - 1 hour
-      revalidate: (60 * 5) // 60 - 1 minute
+      revalidate: getRevalidate(project)
     }
     return componentProps
 

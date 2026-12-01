@@ -21,6 +21,65 @@ export interface Variables {
   [key: string]: any
 }
 
+const timeoutFromEnv = Number(process.env.SS_GRAPHQL_TIMEOUT_MS ?? 30000)
+const TIMEOUT_MS = isFinite(timeoutFromEnv) && timeoutFromEnv > 0 ? timeoutFromEnv : 30000
+
+const retriesFromEnv = Number(process.env.SS_GRAPHQL_RETRIES ?? 2)
+const RETRIES = isFinite(retriesFromEnv) ? Math.max(0, retriesFromEnv) : 2
+
+const concurrencyFromEnv = Number(process.env.SS_GRAPHQL_CONCURRENCY ?? 4)
+const CONCURRENCY =
+  isFinite(concurrencyFromEnv) && concurrencyFromEnv > 0 ? concurrencyFromEnv : 4
+
+// Shared across every client in this process, so a build cannot burst the CMS.
+let activeRequests = 0
+const waiting: Array<() => void> = []
+
+const acquire = (): Promise<void> =>
+  new Promise((resolve) => {
+    if (activeRequests < CONCURRENCY) {
+      activeRequests++
+      resolve()
+      return
+    }
+    waiting.push(resolve)
+  })
+
+const release = (): void => {
+  const next = waiting.shift()
+  if (next) {
+    next()
+    return
+  }
+  activeRequests = Math.max(0, activeRequests - 1)
+}
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms))
+
+const isAbortError = (error: any): boolean => error?.name === "AbortError"
+
+const isNetworkError = (error: any): boolean =>
+  isAbortError(error) ||
+  error?.name === "FetchError" ||
+  error instanceof TypeError ||
+  ["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "EAI_AGAIN"].includes(error?.code)
+
+const formatRequestError = (error: unknown, query: string, variables: Variables): string => `
+    There was a network error during the request:
+
+    ${error}
+
+    Query:
+
+    ${query}
+
+    Variables:
+
+    ${JSON.stringify(variables)}
+
+            `
+
 const createClient = (projectConfig: ProjectConfig) => {
 
   const query = async (query: string, variables: Variables = {}) => {
@@ -54,44 +113,61 @@ const createClient = (projectConfig: ProjectConfig) => {
         tags: [`${cacheTag}`]
       }
     }
-    try {
-      const res = await fetch(clientConfig.endpoint, options)
-      const json = await res.json()
 
-      if (json.errors) {
-        throw new Error(`
+    for (let attempt = 0; attempt <= RETRIES; attempt++) {
+      await acquire()
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+
+      try {
+        const res = await fetch(clientConfig.endpoint, {
+          ...options,
+          signal: controller.signal as any,
+        })
+
+        if (!res.ok) {
+          const error: any = new Error(`HTTP ${res.status} ${res.statusText}`)
+          error.retryable = res.status === 429 || res.status >= 500
+          throw error
+        }
+
+        const json = await res.json()
+        if (json.errors) {
+          const error: any = new Error(`
     There was a problem with your GraphQL query:
-    
+
     ${JSON.stringify(json.errors)}
-    
+
     Query:
-    
+
     ${query}
-    
+
     Variables:
-    
+
     ${JSON.stringify(variables)}
-    
+
                 `)
+          error.retryable = false
+          throw error
+        }
+
+        return json.data ?? null
+      } catch (e) {
+        const retryable = (e as any)?.retryable ?? isNetworkError(e)
+        if (retryable && attempt < RETRIES) {
+          await sleep(250 * 2 ** attempt + Math.floor(Math.random() * 100))
+          continue
+        }
+
+        if ((e as any)?.retryable === false) {
+          throw e
+        }
+
+        throw new Error(formatRequestError(e, query, variables))
+      } finally {
+        clearTimeout(timer)
+        release()
       }
-      if (json.data) {
-        return json.data
-      }
-    } catch (e) {
-      throw new Error(`
-    There was a network error during the request:
-    
-    ${e}
-    
-    Query:
-    
-    ${query}
-    
-    Variables:
-    
-    ${JSON.stringify(variables)}
-    
-            `)
     }
 
     return null

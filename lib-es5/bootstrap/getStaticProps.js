@@ -62,6 +62,15 @@ var nowInTimeZone = function (timeZone) {
     var map = Object.fromEntries(parts.map(function (p) { return [p.type, p.value]; }));
     return "".concat(map.year, "-").concat(map.month, "-").concat(map.day, " ").concat(map.hour, ":").concat(map.minute, ":").concat(map.second);
 };
+var DEFAULT_REVALIDATE = 60 * 5;
+// Per-project override via `revalidate` in ss.config, or SS_REVALIDATE.
+var getRevalidate = function (project) {
+    var _a;
+    var configured = (_a = project.projectConfig) === null || _a === void 0 ? void 0 : _a.revalidate;
+    var fromEnv = process.env.SS_REVALIDATE ? Number(process.env.SS_REVALIDATE) : NaN;
+    var value = typeof configured === "number" ? configured : fromEnv;
+    return isFinite(value) && value > 0 ? value : DEFAULT_REVALIDATE;
+};
 var getStaticProps = function (project) { return function (context) { return __awaiter(void 0, void 0, void 0, function () {
     var getQueryForType, api, _a, getPropsManifest, typeAncestry, availableTemplates, page, url, templates, typeResolutionResult, data, result, type, redirData, redirectData, redirectUrl, ancestors, stage, now, queryStr, _b, propsKey, propsFunc, _c, basePageData, key, leObj, componentProps, err_1;
     var _d, _e, _f, _g, _h;
@@ -171,9 +180,7 @@ var getStaticProps = function (project) { return function (context) { return __a
                         type: type,
                         templates: templates,
                     },
-                    // revalidate: (86400 * 30) // 86400 - 1 day
-                    // revalidate: (3600 * 1) // 3600 - 1 hour
-                    revalidate: (60 * 5) // 60 - 1 minute
+                    revalidate: getRevalidate(project)
                 };
                 return [2 /*return*/, componentProps
                     // might be not found  

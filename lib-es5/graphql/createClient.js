@@ -49,18 +49,58 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
+var _a, _b, _c;
 Object.defineProperty(exports, "__esModule", { value: true });
 var queryCache_1 = require("../cache/queryCache");
 var nextjs_toolkit_1 = require("@silverstripe/nextjs-toolkit");
 var node_fetch_1 = __importDefault(require("node-fetch"));
 var graphql_1 = require("graphql");
+var timeoutFromEnv = Number((_a = process.env.SS_GRAPHQL_TIMEOUT_MS) !== null && _a !== void 0 ? _a : 30000);
+var TIMEOUT_MS = isFinite(timeoutFromEnv) && timeoutFromEnv > 0 ? timeoutFromEnv : 30000;
+var retriesFromEnv = Number((_b = process.env.SS_GRAPHQL_RETRIES) !== null && _b !== void 0 ? _b : 2);
+var RETRIES = isFinite(retriesFromEnv) ? Math.max(0, retriesFromEnv) : 2;
+var concurrencyFromEnv = Number((_c = process.env.SS_GRAPHQL_CONCURRENCY) !== null && _c !== void 0 ? _c : 4);
+var CONCURRENCY = isFinite(concurrencyFromEnv) && concurrencyFromEnv > 0 ? concurrencyFromEnv : 4;
+// Shared across every client in this process, so a build cannot burst the CMS.
+var activeRequests = 0;
+var waiting = [];
+var acquire = function () {
+    return new Promise(function (resolve) {
+        if (activeRequests < CONCURRENCY) {
+            activeRequests++;
+            resolve();
+            return;
+        }
+        waiting.push(resolve);
+    });
+};
+var release = function () {
+    var next = waiting.shift();
+    if (next) {
+        next();
+        return;
+    }
+    activeRequests = Math.max(0, activeRequests - 1);
+};
+var sleep = function (ms) {
+    return new Promise(function (resolve) { return setTimeout(resolve, ms); });
+};
+var isAbortError = function (error) { return (error === null || error === void 0 ? void 0 : error.name) === "AbortError"; };
+var isNetworkError = function (error) {
+    return isAbortError(error) ||
+        (error === null || error === void 0 ? void 0 : error.name) === "FetchError" ||
+        error instanceof TypeError ||
+        ["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "EAI_AGAIN"].includes(error === null || error === void 0 ? void 0 : error.code);
+};
+var formatRequestError = function (error, query, variables) { return "\n    There was a network error during the request:\n\n    ".concat(error, "\n\n    Query:\n\n    ").concat(query, "\n\n    Variables:\n\n    ").concat(JSON.stringify(variables), "\n\n            "); };
 var createClient = function (projectConfig) {
     var query = function (query, variables) {
         if (variables === void 0) { variables = {}; }
         return __awaiter(void 0, void 0, void 0, function () {
-            var cacheKey, existing, clientConfig, cacheTag, options, res, json, e_1;
-            return __generator(this, function (_a) {
-                switch (_a.label) {
+            var cacheKey, existing, clientConfig, cacheTag, options, _loop_1, attempt, state_1;
+            var _a, _b;
+            return __generator(this, function (_c) {
+                switch (_c.label) {
                     case 0:
                         cacheKey = (0, nextjs_toolkit_1.getCacheKey)(query, variables);
                         if (cacheKey) {
@@ -81,26 +121,70 @@ var createClient = function (projectConfig) {
                             }), next: {
                                 tags: ["".concat(cacheTag)]
                             } });
-                        _a.label = 1;
+                        _loop_1 = function (attempt) {
+                            var controller, timer, res, error, json, error, e_1, retryable;
+                            return __generator(this, function (_d) {
+                                switch (_d.label) {
+                                    case 0: return [4 /*yield*/, acquire()];
+                                    case 1:
+                                        _d.sent();
+                                        controller = new AbortController();
+                                        timer = setTimeout(function () { return controller.abort(); }, TIMEOUT_MS);
+                                        _d.label = 2;
+                                    case 2:
+                                        _d.trys.push([2, 5, 8, 9]);
+                                        return [4 /*yield*/, (0, node_fetch_1.default)(clientConfig.endpoint, __assign(__assign({}, options), { signal: controller.signal }))];
+                                    case 3:
+                                        res = _d.sent();
+                                        if (!res.ok) {
+                                            error = new Error("HTTP ".concat(res.status, " ").concat(res.statusText));
+                                            error.retryable = res.status === 429 || res.status >= 500;
+                                            throw error;
+                                        }
+                                        return [4 /*yield*/, res.json()];
+                                    case 4:
+                                        json = _d.sent();
+                                        if (json.errors) {
+                                            error = new Error("\n    There was a problem with your GraphQL query:\n\n    ".concat(JSON.stringify(json.errors), "\n\n    Query:\n\n    ").concat(query, "\n\n    Variables:\n\n    ").concat(JSON.stringify(variables), "\n\n                "));
+                                            error.retryable = false;
+                                            throw error;
+                                        }
+                                        return [2 /*return*/, { value: (_a = json.data) !== null && _a !== void 0 ? _a : null }];
+                                    case 5:
+                                        e_1 = _d.sent();
+                                        retryable = (_b = e_1 === null || e_1 === void 0 ? void 0 : e_1.retryable) !== null && _b !== void 0 ? _b : isNetworkError(e_1);
+                                        if (!(retryable && attempt < RETRIES)) return [3 /*break*/, 7];
+                                        return [4 /*yield*/, sleep(250 * Math.pow(2, attempt) + Math.floor(Math.random() * 100))];
+                                    case 6:
+                                        _d.sent();
+                                        return [2 /*return*/, "continue"];
+                                    case 7:
+                                        if ((e_1 === null || e_1 === void 0 ? void 0 : e_1.retryable) === false) {
+                                            throw e_1;
+                                        }
+                                        throw new Error(formatRequestError(e_1, query, variables));
+                                    case 8:
+                                        clearTimeout(timer);
+                                        release();
+                                        return [7 /*endfinally*/];
+                                    case 9: return [2 /*return*/];
+                                }
+                            });
+                        };
+                        attempt = 0;
+                        _c.label = 1;
                     case 1:
-                        _a.trys.push([1, 4, , 5]);
-                        return [4 /*yield*/, (0, node_fetch_1.default)(clientConfig.endpoint, options)];
+                        if (!(attempt <= RETRIES)) return [3 /*break*/, 4];
+                        return [5 /*yield**/, _loop_1(attempt)];
                     case 2:
-                        res = _a.sent();
-                        return [4 /*yield*/, res.json()];
+                        state_1 = _c.sent();
+                        if (typeof state_1 === "object")
+                            return [2 /*return*/, state_1.value];
+                        _c.label = 3;
                     case 3:
-                        json = _a.sent();
-                        if (json.errors) {
-                            throw new Error("\n    There was a problem with your GraphQL query:\n    \n    ".concat(JSON.stringify(json.errors), "\n    \n    Query:\n    \n    ").concat(query, "\n    \n    Variables:\n    \n    ").concat(JSON.stringify(variables), "\n    \n                "));
-                        }
-                        if (json.data) {
-                            return [2 /*return*/, json.data];
-                        }
-                        return [3 /*break*/, 5];
-                    case 4:
-                        e_1 = _a.sent();
-                        throw new Error("\n    There was a network error during the request:\n    \n    ".concat(e_1, "\n    \n    Query:\n    \n    ").concat(query, "\n    \n    Variables:\n    \n    ").concat(JSON.stringify(variables), "\n    \n            "));
-                    case 5: return [2 /*return*/, null];
+                        attempt++;
+                        return [3 /*break*/, 1];
+                    case 4: return [2 /*return*/, null];
                 }
             });
         });
