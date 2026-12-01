@@ -57,10 +57,9 @@ const release = (): void => {
 const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms))
 
-const isAbortError = (error: any): boolean => error?.name === "AbortError"
-
+// Timeouts (AbortError) are deliberately not retryable: retrying a hung CMS
+// three times would take 90s and defeat the point of the timeout.
 const isNetworkError = (error: any): boolean =>
-  isAbortError(error) ||
   error?.name === "FetchError" ||
   error instanceof TypeError ||
   ["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "EAI_AGAIN"].includes(error?.code)

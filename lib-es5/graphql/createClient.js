@@ -85,10 +85,10 @@ var release = function () {
 var sleep = function (ms) {
     return new Promise(function (resolve) { return setTimeout(resolve, ms); });
 };
-var isAbortError = function (error) { return (error === null || error === void 0 ? void 0 : error.name) === "AbortError"; };
+// Timeouts (AbortError) are deliberately not retryable: retrying a hung CMS
+// three times would take 90s and defeat the point of the timeout.
 var isNetworkError = function (error) {
-    return isAbortError(error) ||
-        (error === null || error === void 0 ? void 0 : error.name) === "FetchError" ||
+    return (error === null || error === void 0 ? void 0 : error.name) === "FetchError" ||
         error instanceof TypeError ||
         ["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "EAI_AGAIN"].includes(error === null || error === void 0 ? void 0 : error.code);
 };
